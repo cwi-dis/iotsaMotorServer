@@ -42,9 +42,9 @@ The page also has assembly intructions.
 
 ## Building the software
 
-Near the top of `mainMotorServer.cpp` you need to define `numMotors` and parameters such as `STEPS_PER_MM`. Most of these will have to be determined by trial and error. You need at least one microswitch per motor, to find the minimum (zero) position on boot.
+Near the top of `mainMotorServer.cpp` you need to define parameters such as `STEPS_PER_MM` and `LIMIT_MM` (the highest position, 0 for none). Most of these will have to be determined by trial and error.
 
-Next you specify GPIO pins for the stepper motor(s) and the zero-detect microswitch(es).
+Next you specify GPIO pins for the stepper motor and the zero-detect microswitch. Without a microswitch (pin -1) the position at boot is zero.
 
 Now compile, and flash either over USB/serial or (if your esp board supports it) over-the-air.
 
@@ -54,9 +54,15 @@ The first time the board boots it creates a Wifi network with a name similar to 
 
 There is nothing more to configure in the web interface, all settings are made in the code. This is on purpose: settings like GPIO pins used and number of steps needed to raise the object 1mm depend on the hardware and not changeable on the fly.
 
-When the board is powered on (or reset) it will start pulling in the wire until the microswitch engages, to determine the zero position, and then move back a few millimeter. You will probably need to fiddle the microswitch and the end stop hardware to get this to work consistently.
+When the board is powered on (or reset) it homes: it pulls in the wire until the microswitch engages, then moves back 10 mm, and calls that position zero. The device is reachable while it homes. If the switch isn't reached within 5 minutes, homing fails and the motor won't move until it is homed again. You will probably need to fiddle the microswitch and the end stop hardware to get this to work consistently.
 
-The server provides a REST-like interface on <http://motor.local/stepper> and <http://motor.local/stepper/0> for reading the current state. Changing positions, however, is done with an _http GET_ request to <http://motor.local/stepper/0?pos=123>, which will set _target_ to _123_ millimeter and start moving there.
+The web page <http://motor.local/stepper> shows the state and position, and has a target to move to and a Home button. Everything is open to everyone on the network: moving the motor is what the device is for.
 
-If you move to a large negative value the zero-limit microswitch will engage, the motor will stop and the position will be set to zero. This can be used to recalibrate (without rebooting), if needed.
+The REST interface is <http://motor.local/api/stepper>:
+
+- `GET` returns `state` (`homing`, `moving`, `idle` or `homingFailed`), `position`, `target` and `speed` in millimeters, `limit` if there is one, and `atZero` (whether the microswitch is engaged) if there is a switch.
+- `PUT {"target": 123}` moves to 123 millimeter. A target out of range is refused (400), and so is a move while homing or after homing failed (409).
+- `PUT {"home": true}` homes again, to recalibrate without rebooting.
+
+If the microswitch engages while the motor moves down (the cable slipped), the motor homes again by itself.
 
