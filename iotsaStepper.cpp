@@ -61,7 +61,7 @@ void IotsaStepperMod::loop() {
       stepper.moveTo(HOMING_BACKOFF_MM * stepsPerMm);
       state = st_homingOut;
     } else if (millis() - homingStart >= HOMING_TIMEOUT) {
-      IotsaSerial.println("Stepper: homing failed, zero switch not reached");
+      IOTSA_LOG("stepper", "homing failed, zero switch not reached");
       _stop(st_homingFailed);
     } else {
       stepper.run();
@@ -69,7 +69,7 @@ void IotsaStepperMod::loop() {
     break;
   case st_homingOut:
     if (stepper.distanceToGo() == 0) {
-      if (_atZero()) IotsaSerial.println("Stepper: zero switch still engaged after homing");
+      if (_atZero()) IOTSA_LOG("stepper", "zero switch still engaged after homing");
       stepper.setCurrentPosition(0);
       _stop(st_idle);
     } else {
@@ -81,7 +81,7 @@ void IotsaStepperMod::loop() {
     if (_atZero() && (stepper.distanceToGo() < 0) == (stepsPerMm > 0)) {
       // The switch is below position 0, and we're going down: the cable
       // slipped. Home again. (Going up, the switch may still be engaged.)
-      IotsaSerial.println("Stepper: zero switch hit, homing again");
+      IOTSA_LOG("stepper", "zero switch hit, homing again");
       _home();
     } else if (stepper.distanceToGo() == 0) {
       _stop(st_idle);
